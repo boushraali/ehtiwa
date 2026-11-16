@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="بذرة الألفة">
+  <circle cx="60" cy="60" r="56" fill="#eaf8f1"/>
+  <path d="M60 96 C 30 76 22 60 22 46 C 22 34 31 26 42 26 C 50 26 56 30 60 37 C 64 30 70 26 78 26 C 89 26 98 34 98 46 C 98 60 90 76 60 96 Z" fill="#7fd3b0"/>
+  <path d="M60 37 C 64 30 70 26 78 26 C 89 26 98 34 98 46 C 98 60 90 76 60 96 Z" fill="#f6c453" opacity=".9"/>
+  <path d="M60 70 L60 48" stroke="#2f7a5c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M60 52 C 52 50 46 44 46 36 C 54 36 60 42 60 52 Z" fill="#2f9e76"/>
+  <path d="M60 48 C 68 46 74 40 74 32 C 66 32 60 38 60 48 Z" fill="#4a90c8"/>
+</svg>

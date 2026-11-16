@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="رابطة تزهر">
+  <circle cx="60" cy="60" r="56" fill="#fdf4e1"/>
+  <path d="M60 94 C 30 74 22 58 22 45 C 22 33 31 25 42 25 C 50 25 56 29 60 36 C 64 29 70 25 78 25 C 89 25 98 33 98 45 C 98 58 90 74 60 94 Z" fill="#f6c453"/>
+  <path d="M60 36 C 64 29 70 25 78 25 C 89 25 98 33 98 45 C 98 58 90 74 60 94 Z" fill="#4a90c8" opacity=".85"/>
+  <g transform="translate(60 56)">
+    <g fill="#ffffff" stroke="#7fd3b0" stroke-width="2">
+      <ellipse cx="0" cy="-13" rx="7" ry="11"/>
+      <ellipse cx="0" cy="-13" rx="7" ry="11" transform="rotate(72)"/>
+      <ellipse cx="0" cy="-13" rx="7" ry="11" transform="rotate(144)"/>
+      <ellipse cx="0" cy="-13" rx="7" ry="11" transform="rotate(216)"/>
+      <ellipse cx="0" cy="-13" rx="7" ry="11" transform="rotate(288)"/>
+    </g>
+    <circle r="7" fill="#f6c453" stroke="#e0a92e" stroke-width="2"/>
+  </g>
+  <path d="M30 88 C 36 80 44 78 50 80 C 44 86 36 90 30 88 Z" fill="#2f9e76"/>
+  <path d="M90 88 C 84 80 76 78 70 80 C 76 86 84 90 90 88 Z" fill="#2f9e76"/>
+</svg>

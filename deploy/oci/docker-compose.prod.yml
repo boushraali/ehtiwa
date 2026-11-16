@@ -1,0 +1,79 @@
+# Production stack for ONE Oracle Cloud "Always Free" VM (Ampere A1, arm64).
+#   db     — PostgreSQL 16 on the VM's disk; NOT published to the internet
+#   app    — Ehtiwa (API + built SPA), image built on the VM from the Git checkout
+#   caddy  — reverse proxy with automatic HTTPS (Let's Encrypt) for $APP_DOMAIN
+#   migrate (profile "tools") — one-off container for migrations / admin promotion
+# Photos live in a PRIVATE OCI Object Storage bucket (S3-compatible API).
+# Secrets are in /opt/ehtiwa/*.env (chmod 600), created on the VM by init-env.sh.
+#
+# Always run with:  docker compose --env-file /opt/ehtiwa/compose.env -f deploy/oci/docker-compose.prod.yml ...
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: /opt/ehtiwa/db.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ehtiwa"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 256mb
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+  app:
+    image: ehtiwa-app:${APP_IMAGE_TAG:?set APP_IMAGE_TAG}
+    build:
+      context: ../..
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: /opt/ehtiwa/app.env
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  # Owner credentials are only given to this one-off container, never to the running app.
+  migrate:
+    image: ehtiwa-app:${APP_IMAGE_TAG:?set APP_IMAGE_TAG}
+    profiles: ["tools"]
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: /opt/ehtiwa/migrate.env
+    command: ["node", "dist/server/migrate.mjs"]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

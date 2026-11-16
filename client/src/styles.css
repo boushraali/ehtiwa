@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+/*
+ * احتواء palette — extracted from the logo (mint green, turquoise, blue, sun yellow)
+ * and kept calm. "ink" shades are darker variants used for text so that contrast
+ * meets WCAG AA on white.
+ */
+@theme {
+  --font-sans: "Tajawal", system-ui, "Segoe UI", Tahoma, sans-serif;
+
+  --color-background: oklch(99% 0.004 165);
+  --color-foreground: oklch(30% 0.02 230);
+  --color-card: oklch(100% 0 0);
+  --color-muted: oklch(97% 0.008 165);
+  --color-muted-foreground: oklch(48% 0.02 230);
+  --color-border: oklch(91% 0.012 200);
+
+  --color-primary: oklch(78% 0.11 165); /* logo mint */
+  --color-primary-strong: oklch(58% 0.11 165);
+  --color-primary-ink: oklch(45% 0.09 165); /* text on white, AA */
+  --color-primary-foreground: oklch(24% 0.06 165);
+  --color-primary-soft: oklch(95% 0.035 165);
+
+  --color-teal: oklch(72% 0.1 195);
+  --color-teal-soft: oklch(95% 0.03 195);
+  --color-teal-ink: oklch(42% 0.08 200);
+
+  --color-secondary: oklch(62% 0.12 245); /* logo blue */
+  --color-secondary-ink: oklch(45% 0.12 250);
+  --color-secondary-soft: oklch(95% 0.025 245);
+
+  --color-sun: oklch(84% 0.14 80); /* logo yellow */
+  --color-sun-soft: oklch(96% 0.05 85);
+  --color-sun-ink: oklch(42% 0.08 70);
+
+  --color-danger: oklch(55% 0.19 27);
+  --color-danger-soft: oklch(96% 0.025 27);
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --shadow-soft: 0 6px 24px -12px oklch(40% 0.05 200 / 0.28);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    line-height: 1.75;
+  }
+  h1, h2, h3 {
+    line-height: 1.4;
+  }
+  /* Clear, consistent keyboard focus everywhere. */
+  :focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+  ::selection {
+    background: var(--color-primary-soft);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border bg-card;
+    box-shadow: var(--shadow-soft);
+  }
+  .field-input {
+    @apply w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground/70 transition;
+    min-height: 44px;
+  }
+  .field-input:focus {
+    @apply border-secondary outline-none;
+    box-shadow: 0 0 0 3px oklch(62% 0.12 245 / 0.2);
+  }
+  .field-input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+  .chip {
+    @apply inline-flex min-h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-1.5 text-sm font-medium transition hover:border-primary-strong;
+  }
+  .chip[aria-pressed="true"],
+  .chip:has(input:checked) {
+    @apply border-primary-strong bg-primary-soft text-primary-foreground;
+  }
+  .chip:has(input:focus-visible) {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+  }
+  .skip-link {
+    @apply sr-only;
+  }
+  .skip-link:focus {
+    @apply not-sr-only fixed top-3 start-3 z-50 rounded-lg bg-secondary px-4 py-2 text-white;
+  }
+}
+
+/*
+ * Printing. By default the activity's printable sheet is printed. When a specific element is
+ * printed via printElement() (coloring page, blocks steps), only that element is printed.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body * {
+    visibility: hidden;
+  }
+  body:not(.print-target-mode) .print-sheet,
+  body:not(.print-target-mode) .print-sheet *,
+  body.print-target-mode .print-target,
+  body.print-target-mode .print-target * {
+    visibility: visible;
+  }
+  body:not(.print-target-mode) .print-sheet,
+  body.print-target-mode .print-target {
+    position: absolute;
+    inset: 0;
+    padding: 12mm;
+    box-shadow: none !important;
+    border: none !important;
+    background: white;
+  }
+  .print-target .print-full {
+    width: 100%;
+    height: auto;
+    max-height: 270mm;
+    object-fit: contain;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

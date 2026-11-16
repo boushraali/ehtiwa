@@ -1,0 +1,21 @@
+{$APP_DOMAIN} {
+	encode zstd gzip
+	# Uploads are capped by the app (PHOTO_MAX_MB); keep a little headroom here.
+	request_body {
+		max_size 12MB
+	}
+	# Access logs without query strings or cookies (privacy).
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri query delete
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+	reverse_proxy app:8080
+}

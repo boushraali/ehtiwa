@@ -1,0 +1,6 @@
+# Keep Linux line endings for files executed on the server, even when committed from Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+deploy/oci/Caddyfile text eol=lf
+deploy/oci/*.yml text eol=lf
+*.sql text eol=lf
