@@ -14,11 +14,12 @@
     "dev:db": "tsx --env-file-if-exists=.env scripts/dev-db.ts",
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
-    "build:server": "esbuild server/src/index.ts scripts/migrate.ts scripts/make-admin.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/server --entry-names=[name] --out-extension:.js=.mjs",
+    "build:server": "esbuild server/src/index.ts server/src/vercel.ts scripts/migrate.ts scripts/make-admin.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/server --entry-names=[name] --out-extension:.js=.mjs",
     "start": "node dist/server/index.mjs",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "admin:create": "tsx --env-file-if-exists=.env scripts/make-admin.ts",
     "demo:seed": "tsx --env-file-if-exists=.env scripts/demo-seed.ts",
+    "references:copy": "tsx --env-file-if-exists=.env scripts/copy-references.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --env-file-if-exists=.env --test tests/*.test.ts"
   },
