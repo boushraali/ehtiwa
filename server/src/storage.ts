@@ -6,7 +6,7 @@ import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } fro
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { FastifyReply } from "fastify";
 import { config } from "./config";
-import { badRequest } from "./errors";
+import { badRequest, HttpError } from "./errors";
 
 /**
  * Private photo storage. Objects are never public:
@@ -15,7 +15,7 @@ import { badRequest } from "./errors";
  *           authorization, then redirects to a short-lived presigned URL.
  */
 export interface StorageDriver {
-  readonly kind: "local" | "oci";
+  readonly kind: "local" | "oci" | "none";
   put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
@@ -100,9 +100,32 @@ class OciStorage implements StorageDriver {
   }
 }
 
+/** No bucket configured yet: every file operation fails with a clear, honest message. */
+class NoStorage implements StorageDriver {
+  readonly kind = "none" as const;
+  private fail(): never {
+    throw new HttpError(503, "STORAGE_NOT_CONFIGURED", "حفظ الصور والملفات غير متاح حاليًا على المنصة. يمكنكم استخدام بقية الخدمات بشكل طبيعي.");
+  }
+  async put(): Promise<void> {
+    this.fail();
+  }
+  async get(): Promise<Buffer> {
+    this.fail();
+  }
+  async remove() {
+    /* nothing was ever stored */
+  }
+  async deliver(): Promise<FastifyReply> {
+    this.fail();
+  }
+}
+
 let driver: StorageDriver | null = null;
 export function storage(): StorageDriver {
-  if (!driver) driver = config().STORAGE_DRIVER === "oci" ? new OciStorage() : new LocalStorage();
+  if (!driver) {
+    const d = config().STORAGE_DRIVER;
+    driver = d === "oci" ? new OciStorage() : d === "none" ? new NoStorage() : new LocalStorage();
+  }
   return driver;
 }
 

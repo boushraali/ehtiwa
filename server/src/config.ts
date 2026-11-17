@@ -33,7 +33,7 @@ const EnvSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(""),
   OPENAI_MODERATION_MODEL: z.string().default("omni-moderation-latest"),
 
-  STORAGE_DRIVER: z.enum(["local", "oci"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "oci", "none"]).default("local"),
   STORAGE_LOCAL_DIR: z.string().default(".data/uploads"),
   OCI_S3_ENDPOINT: z.string().optional().default(""),
   OCI_S3_REGION: z.string().optional().default(""),
@@ -59,7 +59,8 @@ export function config(): Config {
   const c = { ...parsed.data, isProd: parsed.data.NODE_ENV === "production" };
   if (c.isProd) {
     if (c.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must be set (32+ chars) in production.");
-    if (c.STORAGE_DRIVER !== "oci") throw new Error("STORAGE_DRIVER must be 'oci' in production (private Object Storage bucket).");
+    // 'none' = photos/files disabled until a private bucket is configured (never local disk in production).
+    if (c.STORAGE_DRIVER === "local") throw new Error("STORAGE_DRIVER must be 'oci' (private S3-compatible bucket) or 'none' in production.");
     if (!c.APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must be https:// in production.");
   }
   if (c.STORAGE_DRIVER === "oci") {
