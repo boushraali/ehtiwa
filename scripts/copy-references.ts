@@ -41,8 +41,13 @@ try {
       continue;
     }
     // Upload the file first, so the target never lists a book whose file is missing.
-    const data = await readFile(resolve(srcDir, book.file_key));
-    await storage().put(book.file_key, data, CONTENT_TYPES[String(book.file_key).split(".").pop()!] ?? "application/octet-stream");
+    // With STORAGE_DRIVER=none only the searchable text is copied (generation works; the
+    // original file can be uploaded later with the same key).
+    if (storage().kind === "none") console.warn(`no storage configured — copying text only; upload ${book.file_key} later`);
+    else {
+      const data = await readFile(resolve(srcDir, book.file_key));
+      await storage().put(book.file_key, data, CONTENT_TYPES[String(book.file_key).split(".").pop()!] ?? "application/octet-stream");
+    }
 
     await b.query("begin");
     try {
