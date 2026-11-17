@@ -35,7 +35,7 @@ async function loadRun(db: DbClient, id: string) {
   ).rows.map((c) => ({ id: c.id, nickname: c.nickname, avatar: c.avatar, age: ageFrom(c.birth_year, c.birth_month) }));
   const survey = (await db.query("select duration, feeling, engagement, participation, note from survey_responses where run_id = $1", [id])).rows[0] ?? null;
   const memory = (await db.query("select id, caption, (photo_key is not null) as has_photo, archived, story_until, created_at from memories where run_id = $1", [id])).rows[0] ?? null;
-  const post = (await db.query("select id, text_status, photo_status, hidden_by_report, hidden_by_admin from posts where run_id = $1", [id])).rows[0] ?? null;
+  const post = (await db.query("select id, text_status, photo_status, hidden_by_report, hidden_by_admin, review_reason, reviewed_at, photo_review_reason from posts where run_id = $1", [id])).rows[0] ?? null;
   const activity = run.activity_id ? (await db.query("select * from activities where id = $1", [run.activity_id])).rows[0] : null;
   return {
     id: run.id,
@@ -48,7 +48,11 @@ async function loadRun(db: DbClient, id: string) {
     children,
     survey,
     memory: memory && { id: memory.id, caption: memory.caption, hasPhoto: memory.has_photo, archived: memory.archived, storyUntil: memory.story_until, createdAt: memory.created_at },
-    post: post && { id: post.id, textStatus: post.text_status, photoStatus: post.photo_status, hidden: post.hidden_by_report || post.hidden_by_admin },
+    post: post && { id: post.id, textStatus: post.text_status, photoStatus: post.photo_status, hidden: post.hidden_by_report || post.hidden_by_admin,
+      reviewReason: post.text_status === "rejected" || post.hidden_by_admin ? post.review_reason : null,
+      reviewedAt: post.reviewed_at,
+      photoReviewReason: post.photo_status === "rejected" ? post.photo_review_reason : null,
+    },
     activity: activity ? toActivity(activity) : null,
   };
 }

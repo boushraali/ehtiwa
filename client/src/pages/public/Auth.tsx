@@ -27,7 +27,10 @@ export function Login() {
     try {
       await api.post("/api/auth/login", { email, password });
       await qc.invalidateQueries();
-      nav(safeNext(params.get("next")), { replace: true });
+      // Staff accounts land on their panel unless they were heading somewhere specific.
+      const role = (await api.get<{ user: { role: string } | null }>("/api/me")).user?.role;
+      const fallback = role === "admin" || role === "moderator" ? "/admin" : "/app";
+      nav(params.get("next") ? safeNext(params.get("next")) : fallback, { replace: true });
     } catch (err) {
       setError(err);
     } finally {

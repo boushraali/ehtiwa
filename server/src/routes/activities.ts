@@ -5,7 +5,8 @@ import { ageFrom, parse, toActivity } from "../http";
 import { HttpError, notFound } from "../errors";
 import { GenerateRequestSchema, type ActivityContent } from "../../../shared/activity";
 import { ACTIVITY_TYPES, LOCATIONS, type ActivityType } from "../../../shared/constants";
-import { generateActivity, type AnonymousGenerationInput } from "../ai/activity-generator";
+import { generateActivity, ReferenceNoMatchError, type AnonymousGenerationInput } from "../ai/activity-generator";
+import { readyBooks, searchPassages, type Passage } from "../reference/search";
 import { AiError, getLlm, type AiErrorCode } from "../ai/provider";
 import { scrubFreeText } from "../ai/privacy";
 import { getModerator } from "../moderation";
@@ -22,6 +23,9 @@ const AI_MESSAGES: Record<AiErrorCode, [number, string]> = {
   AI_INVALID_OUTPUT: [502, "لم يصل النشاط المقترح إلى مستوى الجودة المطلوب. حاولوا مرة أخرى."],
   AI_ERROR: [502, "حدث خطأ أثناء التوليد. حاولوا مرة أخرى."],
 };
+
+/** Exact wording requested for the reference mode when nothing in the book fits. */
+export const REFERENCE_NO_MATCH = "لم نجد في الكتاب المرفق محتوى مناسبًا لهذا الاختيار. جرّبي نوع نشاط آخر.";
 
 const LibraryQuery = z.object({
   type: z.enum(ACTIVITY_TYPES).optional(),
@@ -45,9 +49,12 @@ const CustomActivity = z.object({
 
 export async function activityRoutes(app: FastifyInstance) {
   /** Honest capability report for the UI — never claims a service works when it is not configured. */
-  app.get("/api/status", async () => {
+  app.get("/api/status", async (req) => {
     const llm = getLlm();
+    const books = await readyBooks().catch(() => []);
     return {
+      // Titles and age ranges only (never files or text), and only for signed-in families.
+      references: { readyBooks: books.length, books: req.auth ? books.map((b) => ({ title: b.title, ageMin: b.ageMin, ageMax: b.ageMax })) : [] },
       ai: { activityGeneration: !!llm, reportSummaries: !!llm, provider: llm?.provider ?? null, model: llm?.model ?? null },
       images: { enabled: !!getImageProvider(), model: getImageProvider()?.model ?? null },
       moderation: { automatic: !!getModerator(), provider: getModerator()?.name ?? null },
@@ -195,11 +202,27 @@ export async function activityRoutes(app: FastifyInstance) {
         mood: body.mood ? scrubFreeText(body.mood, names) || undefined : undefined,
       };
 
-      // 2) Call the model outside any DB transaction.
+      // 2) Reference mode: retrieve only the relevant passages (never the whole book).
+      let passages: Passage[] | undefined;
+      if (body.mode === "reference") {
+        if (!getLlm()) throw new HttpError(503, "AI_NOT_CONFIGURED", AI_MESSAGES.AI_NOT_CONFIGURED[1]);
+        const books = await readyBooks();
+        if (!books.length)
+          throw new HttpError(409, "REFERENCE_NOT_READY", "لا يوجد كتاب مرجعي جاهز على المنصة بعد، لذلك لا يمكن توليد نشاط مستند إلى مرجع الآن. يمكنكم اختيار «نشاط عام».");
+        const ages = input.children.map((c) => c.age);
+        const eligible = books.filter((b) => ages.some((age) => age >= b.ageMin && age <= b.ageMax));
+        passages = eligible.length
+          ? await searchPassages({ activityType: input.activityType, interests: input.interests, materials: input.materials, mood: input.mood, bookIds: eligible.map((b) => b.id) })
+          : [];
+        if (!passages.length) throw new HttpError(422, "REFERENCE_NO_MATCH", REFERENCE_NO_MATCH);
+      }
+
+      // 3) Call the model outside any DB transaction.
       let result;
       try {
-        result = await generateActivity(input);
+        result = await generateActivity(input, passages);
       } catch (err) {
+        if (err instanceof ReferenceNoMatchError) throw new HttpError(422, "REFERENCE_NO_MATCH", REFERENCE_NO_MATCH);
         if (err instanceof AiError) {
           req.log.warn({ code: err.code }, "activity generation failed");
           const [status, message] = AI_MESSAGES[err.code];
@@ -208,9 +231,9 @@ export async function activityRoutes(app: FastifyInstance) {
         throw err;
       }
 
-      // 3) Store privately for this family (unsaved until the parent taps «حفظ النشاط»).
+      // 4) Store privately for this family (unsaved until the parent taps «حفظ النشاط»).
       const c = result.content;
-      const stored = { ...c, childLabels: people.map(({ label, childId, age }) => ({ label, childId, age })) };
+      const stored = { ...c, childLabels: people.map(({ label, childId, age }) => ({ label, childId, age })), reference: result.reference };
       const row = await familyDb(req, async (db) => {
         // Housekeeping: drop this family's unsaved drafts older than 7 days that were never started.
         await db.query(

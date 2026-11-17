@@ -111,7 +111,8 @@ export async function communityRoutes(app: FastifyInstance) {
   app.get("/api/community/mine", async (req) =>
     familyDb(req, async (db) => {
       const r = await db.query(
-        `select p.id, p.caption, p.text_status, p.photo_status, p.include_photo, p.hidden_by_report, p.hidden_by_admin, p.created_at, p.published_at, r.activity_title
+        `select p.id, p.caption, p.text_status, p.photo_status, p.include_photo, p.hidden_by_report, p.hidden_by_admin, p.created_at, p.published_at, r.activity_title,
+                p.review_reason, p.reviewed_at, p.photo_review_reason, p.photo_reviewed_at
            from posts p left join activity_runs r on r.id = p.run_id
           where p.family_id = app.family_id() order by p.created_at desc`,
       );
@@ -126,6 +127,11 @@ export async function communityRoutes(app: FastifyInstance) {
           createdAt: p.created_at,
           publishedAt: p.published_at,
           activityTitle: p.activity_title,
+          // The reviewer's decision is shown to the owner; the reviewer's identity is not.
+          reviewReason: p.text_status === "rejected" || p.hidden_by_admin ? p.review_reason : null,
+          reviewedAt: p.reviewed_at,
+          photoReviewReason: p.photo_status === "rejected" ? p.photo_review_reason : null,
+          photoReviewedAt: p.photo_reviewed_at,
         })),
       };
     }),
@@ -206,7 +212,7 @@ export async function communityRoutes(app: FastifyInstance) {
     return familyDb(req, async (db) => {
       await visiblePost(db, id);
       const r = await db.query(
-        `select c.id, c.body, c.text_status, c.created_at, c.family_id, f.pseudonym, f.avatar,
+        `select c.id, c.body, c.text_status, c.created_at, c.family_id, f.pseudonym, f.avatar, c.review_reason, c.reviewed_at,
                 (c.family_id = app.family_id()) as mine
            from comments c join families f on f.id = c.family_id
           where c.post_id = $1
@@ -222,6 +228,8 @@ export async function communityRoutes(app: FastifyInstance) {
           status: c.text_status,
           createdAt: c.created_at,
           mine: c.mine,
+          // Only the comment's author sees why it was rejected.
+          reviewReason: c.mine && c.text_status === "rejected" ? c.review_reason : null,
           family: { id: c.family_id, pseudonym: c.pseudonym, avatar: c.avatar },
         })),
       };

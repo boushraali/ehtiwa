@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, BookmarkCheck, Pencil, RefreshCw, Sparkles } from "lucide-react";
+import { BookOpen, Bookmark, BookmarkCheck, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import {
   ACTIVITY_TYPES,
   ACTIVITY_TYPE_EMOJI,
@@ -38,8 +38,9 @@ interface Answers {
   location: Location;
   materials: string[];
   mood: string;
+  mode: "general" | "reference";
 }
-const DEFAULTS: Answers = { childIds: [], allChildren: false, ages: [], interests: [], activityType: null, difficulty: "easy", durationMinutes: 20, location: "indoor", materials: [], mood: "" };
+const DEFAULTS: Answers = { childIds: [], allChildren: false, ages: [], interests: [], activityType: null, difficulty: "easy", durationMinutes: 20, location: "indoor", materials: [], mood: "", mode: "general" };
 const STORE = "ehtiwa.generate.answers";
 
 function loadAnswers(): Answers {
@@ -57,6 +58,10 @@ export default function Generate() {
   const status = useStatus();
   const qc = useQueryClient();
   const [a, setA] = useState<Answers>(loadAnswers);
+  const refBooks = status.data?.references.books ?? [];
+  const refAvailable = (status.data?.references.readyBooks ?? 0) > 0;
+  // A saved «reference» choice is ignored if no book is ready any more.
+  const refMode = a.mode === "reference" && refAvailable;
   const [result, setResult] = useState<Activity | null>(null);
   const [fallback, setFallback] = useState<Activity | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -85,6 +90,7 @@ export default function Generate() {
         location: a.location,
         materials: a.materials,
         mood: a.mood.trim() || undefined,
+        mode: refMode ? "reference" : "general",
       }),
     onSuccess: (r) => {
       setResult(r.activity);
@@ -122,6 +128,7 @@ export default function Generate() {
     gen.mutate();
   };
 
+  const refErrorCode = gen.error instanceof ApiError && ["REFERENCE_NO_MATCH", "REFERENCE_NOT_READY"].includes(gen.error.code) ? gen.error.code : null;
   const notConfigured = (gen.error instanceof ApiError && gen.error.code === "AI_NOT_CONFIGURED") || status.data?.ai.activityGeneration === false;
   const hasKids = !!kids.data?.length;
 
@@ -136,6 +143,37 @@ export default function Generate() {
       )}
 
       <form onSubmit={submit} className="card flex flex-col gap-6 p-5 md:p-6" noValidate aria-describedby={formError ? "gen-err" : undefined}>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 font-bold">مصدر فكرة النشاط</legend>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className={`flex cursor-pointer flex-col gap-1 rounded-2xl border-2 p-4 ${!refMode ? "border-primary-strong bg-primary-soft" : "border-border bg-white"}`}>
+              <span className="flex items-center gap-2 font-bold">
+                <input type="radio" name="mode" checked={!refMode} onChange={() => setA({ ...a, mode: "general" })} />
+                <Sparkles className="h-4 w-4" aria-hidden /> نشاط عام (بدون مرجع)
+              </span>
+              <span className="text-sm text-muted-foreground">نشاط أصلي من الذكاء الاصطناعي يعتمد على اختياراتكم فقط، ولا يُنسب إلى كتاب أو دراسة أو جهة. للمعلومات المتخصصة اختاروا «نشاط مستند إلى مرجع».</span>
+            </label>
+            <label
+              className={`flex flex-col gap-1 rounded-2xl border-2 p-4 ${refMode ? "border-primary-strong bg-primary-soft" : "border-border bg-white"} ${refAvailable ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+            >
+              <span className="flex items-center gap-2 font-bold">
+                <input type="radio" name="mode" checked={refMode} disabled={!refAvailable} onChange={() => setA({ ...a, mode: "reference" })} />
+                <BookOpen className="h-4 w-4" aria-hidden /> نشاط مستند إلى مرجع
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {refAvailable
+                  ? `فكرة النشاط ومعلوماته مأخوذة من كتاب مرجعي معتمد في احتواء${refBooks.length ? `: «${refBooks.map((b) => b.title).join("»، «")}»` : ""}، ويظهر المصدر ورقم الصفحة تحت النشاط.`
+                  : "لا يوجد كتاب مرجعي جاهز على المنصة بعد."}
+              </span>
+            </label>
+          </div>
+          {refMode && refBooks.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              المرجع مخصص لأعمار {refBooks.map((b) => `${b.ageMin}–${b.ageMax}`).join("، ")} سنوات؛ قد لا نجد محتوى مناسبًا لأعمار أو أنواع أخرى.
+            </p>
+          )}
+        </fieldset>
+
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 font-bold">لمن النشاط؟</legend>
           {hasKids ? (
@@ -255,7 +293,13 @@ export default function Generate() {
           </Card>
         )}
 
-        {gen.error && !gen.isPending && (
+        {gen.error && !gen.isPending && refErrorCode && (
+          <Alert tone="info" title={refErrorCode === "REFERENCE_NO_MATCH" ? "لا يوجد محتوى مناسب في المرجع" : "المرجع غير متاح"}>
+            {(gen.error as ApiError).message} إجاباتكم محفوظة.
+          </Alert>
+        )}
+
+        {gen.error && !gen.isPending && !refErrorCode && (
           <Alert
             tone={notConfigured ? "warning" : "error"}
             title={notConfigured ? "التوليد غير متاح الآن" : "لم نتمكن من تجهيز النشاط"}
@@ -266,9 +310,11 @@ export default function Generate() {
                     <RefreshCw className="h-4 w-4" aria-hidden /> إعادة المحاولة
                   </Button>
                 )}
-                <Button size="sm" variant="outline" onClick={() => libraryMatch.mutate()} loading={libraryMatch.isPending}>
-                  اعرض نشاطًا من المكتبة يطابق اختياراتي
-                </Button>
+                {!refMode && (
+                  <Button size="sm" variant="outline" onClick={() => libraryMatch.mutate()} loading={libraryMatch.isPending}>
+                    اعرض نشاطًا من المكتبة يطابق اختياراتي
+                  </Button>
+                )}
               </div>
             }
           >
@@ -304,7 +350,10 @@ export default function Generate() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              اقتراح مولّد بالذكاء الاصطناعي ({result.aiModel}) ومراجَع آليًا للسلامة. راجعوه قبل التنفيذ وأشرفوا على الأطفال دائمًا.
+              {result.content.reference
+                ? "اقتراح مولّد بالذكاء الاصطناعي ومستند إلى المرجع المذكور أسفل النشاط"
+                : "اقتراح مولّد بالذكاء الاصطناعي"}{" "}
+              ({result.aiModel}) ومراجَع آليًا للسلامة. راجعوه قبل التنفيذ وأشرفوا على الأطفال دائمًا.
             </p>
             <ActivityView activity={result} kids={kids.data} autoImage />
           </>

@@ -139,7 +139,7 @@ export function ActivityImagePanel({ activity, kind, autoGenerate = false }: { a
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            رسم أصلي مولّد بالذكاء الاصطناعي ({image.model}) من موضوع النشاط واختياراتكم فقط — ليس مستندًا إلى مرجع أو ملف، ولم يُرسل أي اسم أو صورة لطفلكم. الصورة خاصة بأسرتكم.
+            رسم أصلي مولّد بالذكاء الاصطناعي ({image.model}) من موضوع النشاط واختياراتكم فقط{activity.content.reference ? " (موضوع مستوحى من المرجع المذكور أسفل النشاط؛ الرسم نفسه ليس منقولًا من الكتاب)" : " — ليس مستندًا إلى مرجع أو ملف"}، ولم يُرسل أي اسم أو صورة لطفلكم. الصورة خاصة بأسرتكم.
           </p>
           <div className="no-print flex flex-wrap gap-2">
             <a href={image.downloadUrl} download className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-bold text-primary-foreground hover:bg-primary-strong hover:text-white">

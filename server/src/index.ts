@@ -5,6 +5,7 @@ import { purgeExpiredSessions } from "./auth";
 import { startModerationWorker } from "./moderation";
 import { getLlm } from "./ai/provider";
 import { getModerator } from "./moderation";
+import { resetInterruptedRuns } from "./reference/pipeline";
 
 const c = config();
 const app = await buildApp();
@@ -15,6 +16,7 @@ app.log.info(
   "service status",
 );
 
+await resetInterruptedRuns();
 const stopWorker = startModerationWorker();
 const housekeeping = setInterval(() => void purgeExpiredSessions().catch(() => {}), 6 * 3600 * 1000);
 housekeeping.unref();

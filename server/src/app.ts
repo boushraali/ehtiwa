@@ -17,6 +17,7 @@ import { imageRoutes } from "./routes/images";
 import { communityRoutes } from "./routes/community";
 import { reportRoutes } from "./routes/reports";
 import { adminRoutes } from "./routes/admin";
+import { referenceRoutes } from "./routes/references";
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
   const c = config();
@@ -101,6 +102,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(communityRoutes);
   await app.register(reportRoutes);
   await app.register(adminRoutes);
+  await app.register(referenceRoutes);
 
   // Production: serve the built SPA with an index.html fallback for client routes.
   const clientDir = resolve("dist/client");

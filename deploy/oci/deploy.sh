@@ -29,8 +29,8 @@ case "${1:-}" in
     health; exit $?
     ;;
   admin)
-    EMAIL="${2:?usage: deploy.sh admin <email>}"
-    "${COMPOSE[@]}" --profile tools run --rm migrate node dist/server/make-admin.mjs "$EMAIL"
+    EMAIL="${2:?usage: deploy.sh admin <email> [admin|moderator|parent]}"
+    "${COMPOSE[@]}" --profile tools run --rm migrate node dist/server/make-admin.mjs "$EMAIL" "${3:-admin}"
     exit $?
     ;;
 esac

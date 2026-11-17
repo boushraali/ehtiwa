@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock, Eye, EyeOff, Lightbulb, MapPin, Printer, ShieldAlert, Users } from "lucide-react";
+import { BookOpen, Clock, Eye, EyeOff, Lightbulb, MapPin, Printer, ShieldAlert, Users } from "lucide-react";
 import { ACTIVITY_TYPE_EMOJI, ACTIVITY_TYPE_LABELS, DIFFICULTY_LABELS, LOCATION_LABELS, isImageType } from "@shared/constants";
 import { ActivityImagePanel } from "./ActivityImage";
 import type { Activity, Child } from "../lib/types";
@@ -8,7 +8,8 @@ import { minutes, num, years } from "../lib/format";
 import { MazeSvg } from "./Maze";
 import { Button, Card, Pill } from "./ui";
 
-export function SourcePill({ source }: { source: Activity["source"] }) {
+export function SourcePill({ source, referenced = false }: { source: Activity["source"]; referenced?: boolean }) {
+  if (source === "generated" && referenced) return <Pill tone="teal">📚 مستند إلى مرجع</Pill>;
   if (source === "generated") return <Pill tone="blue">✨ مقترح بالذكاء الاصطناعي</Pill>;
   if (source === "custom") return <Pill tone="sun">📝 نشاط أضفتموه</Pill>;
   return <Pill tone="teal">📚 من مكتبة احتواء</Pill>;
@@ -83,7 +84,8 @@ export function ActivityView({ activity, kids = [], autoImage = false }: { activ
           <Pill tone="primary">
             {ACTIVITY_TYPE_EMOJI[activity.activityType]} {ACTIVITY_TYPE_LABELS[activity.activityType]}
           </Pill>
-          <SourcePill source={activity.source} />
+          <SourcePill source={activity.source} referenced={!!c.reference} />
+          {activity.source === "generated" && !c.reference && <Pill tone="sun">نشاط عام — غير مستند إلى كتاب مرجعي</Pill>}
         </div>
         <h2 className="text-2xl font-extrabold md:text-3xl">{c.title}</h2>
         <ActivityMeta a={activity} />
@@ -93,7 +95,7 @@ export function ActivityView({ activity, kids = [], autoImage = false }: { activ
         </p>
         {c.assumptions.length > 0 && (
           <p className="rounded-xl bg-white/80 p-3 text-sm">
-            <span className="font-bold">افتراضاتنا: </span>
+            <span className="font-bold">ملاحظة حول اختياراتكم: </span>
             {c.assumptions.join(" · ")}
           </p>
         )}
@@ -102,6 +104,11 @@ export function ActivityView({ activity, kids = [], autoImage = false }: { activ
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-6">
           {isImageType(activity.activityType) && <ActivityImagePanel activity={activity} kind={activity.activityType} autoGenerate={autoImage} />}
+          {c.parentRole && (
+            <Section title="مشاركة ولي الأمر" icon="🤝">
+              <p className="rounded-xl bg-white p-3 leading-8 ring-1 ring-border">{c.parentRole}</p>
+            </Section>
+          )}
           {c.roles.length > 0 && (
             <Section title="أدوار الأطفال" icon="👫">
               <ul className="grid gap-2 sm:grid-cols-2">
@@ -241,6 +248,7 @@ export function ActivityView({ activity, kids = [], autoImage = false }: { activ
           )}
         </aside>
       </div>
+      {c.reference && <ReferenceSource reference={c.reference} />}
     </article>
   );
 }
@@ -276,6 +284,37 @@ function PrintableSheet({ printable }: { printable: NonNullable<Activity["conten
           </>
         )}
       </Card>
+    </section>
+  );
+}
+
+/** Built from the passages the server actually retrieved and the model cited — never invented. */
+function ReferenceSource({ reference }: { reference: NonNullable<Activity["content"]["reference"]> }) {
+  const books = [...new Set(reference.sources.map((s) => s.bookTitle))];
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-teal/40 bg-teal-soft p-5" aria-labelledby="ref-src">
+      <h3 id="ref-src" className="flex items-center gap-2 text-lg font-extrabold">
+        <BookOpen className="h-5 w-5" aria-hidden /> المصدر المرجعي
+      </h3>
+      {books.map((title) => (
+        <div key={title} className="flex flex-col gap-1">
+          <p className="font-bold">{title}</p>
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {reference.sources
+              .filter((s) => s.bookTitle === title)
+              .map((s) => (
+                <li key={s.page} className="rounded-full bg-white px-3 py-1 ring-1 ring-border">
+                  {s.locator === "section" ? `القسم: ${s.section ?? `جزء ${num(s.page)}`}` : `صفحة ${num(s.page)}${s.section ? ` · ${s.section}` : ""}`}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+      <p className="leading-7">
+        <span className="font-bold">الفكرة التي استُلهم منها النشاط: </span>
+        {reference.inspiration}
+      </p>
+      <p className="text-xs text-muted-foreground">النشاط صياغة جديدة مستوحاة من المرجع، وليس نقلًا حرفيًا منه. أرقام الصفحات حسب ترقيم ملف الكتاب (ملفات Word والنصوص تُذكر بأقسامها).</p>
     </section>
   );
 }

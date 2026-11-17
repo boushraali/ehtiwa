@@ -154,9 +154,13 @@ export function AppLayout() {
                 <span className="text-sm font-bold">{me.progress.points} نقطة</span>
               </Link>
             )}
-            {me?.user?.role === "admin" && (
-              <NavLink to="/admin" className="rounded-lg p-2 hover:bg-muted" aria-label="لوحة المراجعة" title="لوحة المراجعة">
+            {(me?.user?.role === "admin" || me?.user?.role === "moderator") && (
+              <NavLink
+                to="/admin"
+                className="flex items-center gap-1.5 rounded-xl bg-primary-soft px-3 py-2 text-sm font-bold text-primary-ink ring-1 ring-primary/40 hover:bg-primary hover:text-primary-foreground"
+              >
                 <ShieldCheck className="h-5 w-5" aria-hidden />
+                <span>{me?.user?.role === "admin" ? "لوحة المدير" : "لوحة المراجعة"}</span>
               </NavLink>
             )}
             <NavLink to="/app/settings" className="rounded-lg p-2 hover:bg-muted" aria-label="إعدادات الأسرة والخصوصية" title="الإعدادات">
@@ -197,6 +201,7 @@ export function RequireAuth({ children, admin }: { children: ReactNode; admin?: 
   const loc = useLocation();
   if (isLoading) return <Spinner />;
   if (!data?.user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
-  if (admin && data.user.role !== "admin") return <Navigate to="/app" replace />;
+  // UI convenience only — every admin/moderator API call is re-checked on the server.
+  if (admin && data.user.role !== "admin" && data.user.role !== "moderator") return <Navigate to="/app" replace />;
   return <>{children}</>;
 }

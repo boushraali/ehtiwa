@@ -1,4 +1,4 @@
-import type { ActivityContent } from "@shared/activity";
+import type { ActivityContent, ReferenceUse } from "@shared/activity";
 import type { ActivityType, Difficulty, Location } from "@shared/constants";
 
 export interface Progress {
@@ -11,7 +11,7 @@ export interface Progress {
 }
 
 export interface Me {
-  user: { id: string; email: string; displayName: string; role: "parent" | "admin" } | null;
+  user: { id: string; email: string; displayName: string; role: "parent" | "moderator" | "admin" } | null;
   family?: { id: string; pseudonym: string; avatar: string; childrenCount: number };
   settings?: { communityEnabled: boolean; storiesEnabled: boolean };
   progress?: Progress;
@@ -27,7 +27,7 @@ export interface Child {
   avatar: string;
 }
 
-export type StoredContent = ActivityContent & { childLabels?: { label: string; childId: string | null; age: number }[] };
+export type StoredContent = ActivityContent & { childLabels?: { label: string; childId: string | null; age: number }[]; reference?: ReferenceUse | null };
 
 export interface Activity {
   id: string;
@@ -57,7 +57,7 @@ export interface RunDetail {
   children: { id: string; nickname: string; avatar: string; age: number }[];
   survey: { duration: string | null; feeling: string | null; engagement: string | null; participation: string | null; note: string | null } | null;
   memory: { id: string; caption: string | null; hasPhoto: boolean; archived: boolean; storyUntil: string | null; createdAt: string } | null;
-  post: { id: string; textStatus: string; photoStatus: string; hidden: boolean } | null;
+  post: { id: string; textStatus: string; photoStatus: string; hidden: boolean; reviewReason: string | null; reviewedAt: string | null; photoReviewReason: string | null } | null;
   activity: Activity | null;
 }
 
@@ -127,8 +127,32 @@ export interface ActivityImage {
 }
 
 export interface Status {
+  references: { readyBooks: number; books: { title: string; ageMin: number; ageMax: number }[] };
   ai: { activityGeneration: boolean; reportSummaries: boolean; provider: string | null; model: string | null };
   images: { enabled: boolean; model: string | null };
   moderation: { automatic: boolean; provider: string | null };
   storage: "local" | "oci";
+}
+
+export interface ReferenceBook {
+  id: string;
+  title: string;
+  publisher: string | null;
+  ageMin: number;
+  ageMax: number;
+  fileBytes: number;
+  fileType: "pdf" | "docx" | "txt";
+  pageCount: number;
+  status: "uploaded" | "needs_ocr" | "processing" | "ready" | "failed";
+  processing: boolean;
+  pagesTextLayer: number;
+  pagesOcr: number;
+  pagesPending: number;
+  pagesDuplicate: number;
+  chunkCount: number;
+  ocrModel: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  ocrEstimate: { pages: number; inputTokens: number; outputTokens: number; usd: number } | null;
 }

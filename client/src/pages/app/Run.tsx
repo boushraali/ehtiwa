@@ -360,6 +360,18 @@ function ShareCard({ run }: { run: RunDetail }) {
         {run.post.photoStatus === "pending_human" && <p className="text-sm text-muted-foreground">الصورة تنتظر مراجعة بشرية قبل ظهورها للعامة.</p>}
         {run.post.photoStatus === "rejected" && <p className="text-sm text-muted-foreground">لم تُعتمد الصورة للنشر العام، وبقيت خاصة بأسرتكم.</p>}
         {run.post.hidden && <p className="text-sm text-muted-foreground">المنشور مخفي مؤقتًا قيد المراجعة.</p>}
+        {run.post.reviewReason && (
+          <p className="rounded-lg bg-danger-soft p-3 text-sm">
+            <span className="font-bold">سبب قرار المراجعة: </span>
+            {run.post.reviewReason}
+          </p>
+        )}
+        {run.post.photoReviewReason && (
+          <p className="rounded-lg bg-danger-soft p-3 text-sm">
+            <span className="font-bold">سبب عدم اعتماد الصورة: </span>
+            {run.post.photoReviewReason}
+          </p>
+        )}
         <Link to="/app/community?tab=mine" className="text-sm font-bold text-primary-ink hover:underline">
           منشوراتي في المجتمع
         </Link>

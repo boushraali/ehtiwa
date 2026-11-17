@@ -11,7 +11,7 @@ const SESSION_DAYS = 30;
 export interface AuthInfo {
   userId: string;
   familyId: string;
-  role: "parent" | "admin";
+  role: "parent" | "moderator" | "admin";
   sessionId: string;
 }
 
@@ -81,11 +81,18 @@ export function familyDb<T>(req: FastifyRequest, fn: (db: DbClient) => Promise<T
   return withCtx({ kind: "family", familyId: a.familyId, userId: a.userId }, fn);
 }
 
-/** Run queries as a reviewer. Only accounts promoted with `npm run admin:create`. */
+/** Platform administrators only (reference library, everything a moderator can do). */
 export function adminDb<T>(req: FastifyRequest, fn: (db: DbClient) => Promise<T>): Promise<T> {
   const a = requireAuth(req);
   if (a.role !== "admin") throw forbidden();
   return withCtx({ kind: "admin", familyId: a.familyId, userId: a.userId }, fn);
+}
+
+/** Community reviewers: moderators and admins. Roles are granted with `npm run admin:create`. */
+export function reviewDb<T>(req: FastifyRequest, fn: (db: DbClient) => Promise<T>): Promise<T> {
+  const a = requireAuth(req);
+  if (a.role !== "admin" && a.role !== "moderator") throw forbidden();
+  return withCtx({ kind: a.role, familyId: a.familyId, userId: a.userId }, fn);
 }
 
 export async function purgeExpiredSessions() {

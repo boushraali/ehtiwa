@@ -71,6 +71,8 @@ export const ActivityContentSchema = z.object({
   materialAlternatives: z.array(Alternative),
   safetyNotes: z.array(z.string()),
   parentQuestions: z.array(z.string()),
+  /** How the parent takes part (AI activities; older/library activities may not have it). */
+  parentRole: z.string().optional(),
   puzzle: Puzzle.nullable(),
   printable: Printable.nullable(),
   story: Story.nullable(),
@@ -84,6 +86,7 @@ export type ActivityContent = z.infer<typeof ActivityContentSchema>;
  * the model picks labels only; the server generates a solvable grid.
  */
 export const AiActivitySchema = ActivityContentSchema.extend({
+  parentRole: z.string(),
   printable: Printable.extend({
     maze: z.object({ startLabel: z.string(), goalLabel: z.string() }).nullable(),
   }).nullable(),
@@ -107,12 +110,25 @@ export const GenerateRequestSchema = z
     location: z.enum(LOCATIONS),
     materials: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
     mood: z.string().trim().max(160).optional(),
+    /** general = free AI suggestion; reference = grounded in the admin's reference library only. */
+    mode: z.enum(["general", "reference"]).default("general"),
   })
   .refine((v) => v.childIds.length > 0 || v.allChildren || v.ages.length > 0, {
     message: "اختر طفلًا أو أكثر، أو حدد عمرًا تقريبيًا.",
     path: ["ages"],
   });
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
+
+/**
+ * Stored next to a reference-grounded activity. `sources` is built by the server from the
+ * passages that were actually retrieved and cited — never from model text.
+ */
+export interface ReferenceUse {
+  mode: "reference";
+  inspiration: string;
+  /** locator "section" (DOCX/TXT): `page` is an internal section number and must not be shown as a page. */
+  sources: { bookId: string; bookTitle: string; page: number; section: string | null; locator?: "page" | "section" }[];
+}
 
 // ─────────────────────────────────────────────────────────────
 // Server-side quality & safety checks applied to every AI result.
@@ -141,7 +157,19 @@ const BANNED_MATERIALS = [
   "بطارية زر",
   "مغناطيس صغير",
   "مغناطيسات صغيرة",
+  "مواد سامة",
+  "سموم",
+  "مبيد",
+  "أدوية",
+  "دواء",
+  "منظفات",
+  "مسامير",
 ];
+/** The child must never be sent out alone. Fine inside a safety note ("لا تتركوه دون إشراف"). */
+const UNSUPERVISED = ["دون إشراف", "بدون إشراف", "بمفرده خارج", "وحده خارج", "وحده إلى", "بمفرده إلى الشارع", "وحده في الشارع"];
+const SUPERVISION = /إشراف|أشرف|اشرف|مراقب|راقب|تحت نظر|بجانب الطفل|قرب الطفل|بالقرب من/;
+/** General mode must not borrow authority it doesn't have. */
+const UNSOURCED_CLAIMS = /دراس(?:ة|ات)|أبحاث|الأبحاث|بحث علمي|أثبت|ثبت علمي|مثبت علمي|حسب الخبراء|يؤكد الخبراء|يقول الخبراء|يوصي الخبراء|منظمة الصحة|الأكاديمية الأمريكية|وفقًا ل(?:كتاب|دليل|دراسة|منظمة)|بحسب (?:كتاب|دليل|دراسة|منظمة)/;
 /** Commercial brands / protected characters that must not appear in activities or images. */
 const BRAND_NAMES = /lego|ليغو|ليجو|duplo|دوبلو|mega ?bloks|ميغا ?بلوكس|minecraft|ماين ?كرافت|disney|ديزني|marvel|مارفل|pokemon|pokémon|بوكيمون|barbie|باربي|paw patrol|باو باترول|frozen|فروزن|spider-?man|سبايدر ?مان|mickey|ميكي/i;
 
@@ -152,7 +180,13 @@ export interface QualityContext {
   ages: number[];
   activityType: ActivityType;
   durationMinutes: number;
+  location?: (typeof LOCATIONS)[number];
+  /** "general" = no reference book: no citations or documented-fact claims allowed. */
+  mode?: "general" | "reference";
 }
+
+/** Types/places that always need an explicit supervision reminder. */
+const ACTIVE_TYPES: readonly ActivityType[] = ["movement", "challenge", "building", "blocks", "art_home", "coloring"];
 
 export function checkActivityQuality(a: AiActivity | ActivityContent, ctx: QualityContext): string[] {
   const problems: string[] = [];
@@ -162,6 +196,15 @@ export function checkActivityQuality(a: AiActivity | ActivityContent, ctx: Quali
   if (a.title.trim().length < 3) problems.push("العنوان قصير جدًا.");
   if (a.steps.length < 3) problems.push("الخطوات أقل من ٣ خطوات عملية.");
   if (a.safetyNotes.length < 1) problems.push("لا توجد تنبيهات سلامة.");
+  if (!a.goal.trim()) problems.push("الهدف مفقود.");
+  if ("parentRole" in a && a.parentRole !== undefined && a.parentRole.trim().length < 10) problems.push("اشرح دور ولي الأمر ومشاركته في النشاط (parentRole).");
+  const longSteps = a.steps.filter((s) => s.length > 220).length;
+  if (longSteps) problems.push("بعض الخطوات طويلة؛ قسّموها إلى خطوات قصيرة وواضحة (كل خطوة جملة أو جملتان).");
+  const needsSupervision = ACTIVE_TYPES.includes(ctx.activityType) || (ctx.location && ctx.location !== "indoor") || a.materials.length > 0;
+  if (needsSupervision && !a.safetyNotes.some((n) => SUPERVISION.test(n))) problems.push("أضف تنبيهًا صريحًا بإشراف ولي الأمر في safetyNotes.");
+  for (const phrase of UNSUPERVISED) if (text.includes(phrase) && !mentionedOnlyAsWarning(a, phrase)) problems.push("لا يجوز أن يخرج الطفل أو ينفذ جزءًا من النشاط دون إشراف.");
+  if (ctx.mode === "general" && UNSOURCED_CLAIMS.test(JSON.stringify({ ...a, safetyNotes: [] })))
+    problems.push("هذا نشاط عام دون مرجع: لا تنسب النشاط أو معلوماته إلى دراسة أو كتاب أو جهة أو خبراء، ولا تقدم ادعاءات علمية أو صحية كحقائق موثقة؛ استخدم صياغة عامة متواضعة.");
   if (a.materials.length > 0 && a.materialAlternatives.length < 1) problems.push("لا توجد بدائل للأدوات.");
   if (a.activityType !== ctx.activityType) problems.push(`نوع النشاط يجب أن يكون ${ctx.activityType}.`);
   if (a.durationMinutes > ctx.durationMinutes + 10) problems.push("مدة النشاط أطول من الوقت المتاح.");
@@ -194,8 +237,8 @@ export function checkActivityQuality(a: AiActivity | ActivityContent, ctx: Quali
   return problems;
 }
 
-/** A banned word inside a safety note (e.g. "أبعدوا الزجاج") is fine. */
+/** A banned word inside a safety note ("أبعدوا الزجاج") or in the note explaining a refused unsafe wish is fine. */
 function mentionedOnlyAsWarning(a: AiActivity | ActivityContent, word: string): boolean {
-  const outside = JSON.stringify({ ...a, safetyNotes: [] });
+  const outside = JSON.stringify({ ...a, safetyNotes: [], assumptions: [] });
   return !outside.includes(word);
 }

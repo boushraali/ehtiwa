@@ -10,6 +10,7 @@ export type DbClient = pg.PoolClient;
 export type DbCtx =
   | { kind: "family"; familyId: string; userId: string }
   | { kind: "admin"; familyId: string; userId: string }
+  | { kind: "moderator"; familyId: string; userId: string }
   | { kind: "system" };
 
 let pool: pg.Pool | null = null;

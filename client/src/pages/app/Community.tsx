@@ -258,7 +258,7 @@ function Comments({ postId, onReport }: { postId: string; onReport: (id: string)
   const q = useQuery({
     queryKey: ["community", "comments", postId],
     queryFn: async () =>
-      (await api.get<{ comments: { id: string; body: string; status: TextStatus; createdAt: string; mine: boolean; family: { id: string; pseudonym: string; avatar: string } }[] }>(`/api/community/posts/${postId}/comments`))
+      (await api.get<{ comments: { id: string; body: string; status: TextStatus; createdAt: string; mine: boolean; reviewReason: string | null; family: { id: string; pseudonym: string; avatar: string } }[] }>(`/api/community/posts/${postId}/comments`))
         .comments,
   });
   const add = useMutation({
@@ -302,6 +302,7 @@ function Comments({ postId, onReport }: { postId: string; onReport: (id: string)
                 </span>
               </div>
               <p className="mt-1 leading-7">{c.body}</p>
+              {c.reviewReason && <p className="mt-1 rounded bg-danger-soft p-2 text-xs">سبب عدم الاعتماد: {c.reviewReason}</p>}
             </li>
           ))}
         </ul>
@@ -388,7 +389,20 @@ function MyPosts() {
     queryKey: ["community", "mine"],
     queryFn: async () =>
       (
-        await api.get<{ posts: { id: string; caption: string; textStatus: TextStatus; photoStatus: string; includePhoto: boolean; hidden: boolean; createdAt: string; activityTitle: string | null }[] }>(
+        await api.get<{ posts: {
+            id: string;
+            caption: string;
+            textStatus: TextStatus;
+            photoStatus: string;
+            includePhoto: boolean;
+            hidden: boolean;
+            createdAt: string;
+            activityTitle: string | null;
+            reviewReason: string | null;
+            reviewedAt: string | null;
+            photoReviewReason: string | null;
+            photoReviewedAt: string | null;
+          }[] }>(
           "/api/community/mine",
         )
       ).posts,
@@ -413,6 +427,20 @@ function MyPosts() {
           </div>
           {p.activityTitle && <p className="text-sm font-bold">{p.activityTitle}</p>}
           <p className="leading-8">{p.caption}</p>
+          {(p.textStatus === "pending_review" || p.textStatus === "needs_review") && <p className="text-sm text-muted-foreground">بانتظار المراجعة — لا يظهر للآخرين قبل اعتماده.</p>}
+          {p.reviewReason && (
+            <p className="rounded-lg bg-danger-soft p-3 text-sm">
+              <span className="font-bold">سبب قرار المراجعة: </span>
+              {p.reviewReason}
+            </p>
+          )}
+          {p.photoReviewReason && (
+            <p className="rounded-lg bg-danger-soft p-3 text-sm">
+              <span className="font-bold">سبب عدم اعتماد الصورة (بقيت خاصة بأسرتكم): </span>
+              {p.photoReviewReason}
+            </p>
+          )}
+          {p.reviewedAt && <p className="text-xs text-muted-foreground">آخر مراجعة: {relative(p.reviewedAt)}</p>}
           <Button variant="ghost" size="sm" className="self-start" onClick={() => confirm("حذف المنشور من المجتمع؟ تبقى الذكرى في حسابكم.") && del.mutate(p.id)}>
             <Trash2 className="h-4 w-4" aria-hidden /> حذف المنشور
           </Button>

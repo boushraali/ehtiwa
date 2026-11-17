@@ -22,6 +22,9 @@ const EnvSchema = z.object({
   IMAGE_PROVIDER: z.enum(["gemini", "none"]).default("gemini"),
   GEMINI_IMAGE_MODEL: z.string().default("gemini-3.1-flash-lite-image"),
   IMAGE_DAILY_LIMIT_PER_FAMILY: z.coerce.number().int().min(0).max(500).default(20),
+  /** Model used to transcribe scanned/legacy-encoded reference books. Empty = GEMINI_MODEL. */
+  GEMINI_OCR_MODEL: z.string().optional().default(""),
+  REFERENCE_MAX_MB: z.coerce.number().min(1).max(100).default(40),
   ANTHROPIC_API_KEY: z.string().optional().default(""),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_EFFORT: z.enum(["low", "medium", "high"]).default("medium"),
